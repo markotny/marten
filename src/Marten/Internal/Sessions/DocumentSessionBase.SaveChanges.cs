@@ -33,6 +33,7 @@ public abstract partial class DocumentSessionBase
         }
         catch (Exception)
         {
+            await disposeParticipantsAsync(_transactionParticipants).ConfigureAwait(false);
             await tryApplyTombstoneEventsAsync(token).ConfigureAwait(false);
 
             throw;
@@ -191,8 +192,29 @@ public abstract partial class DocumentSessionBase
         }
         catch (Exception)
         {
+            await disposeParticipantsAsync(participants).ConfigureAwait(false);
             await tryApplyTombstoneEventsAsync(token).ConfigureAwait(false);
             throw;
+        }
+    }
+
+    private async Task disposeParticipantsAsync(IEnumerable<ITransactionParticipant>? participants)
+    {
+        if (participants == null)
+        {
+            return;
+        }
+
+        foreach (var participant in participants.OfType<IAsyncDisposable>())
+        {
+            try
+            {
+                await participant.DisposeAsync().ConfigureAwait(false);
+            }
+            catch (Exception e)
+            {
+                Logger.LogFailure(new NpgsqlCommand(), e);
+            }
         }
     }
 
